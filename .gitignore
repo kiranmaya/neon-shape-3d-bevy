@@ -1,0 +1,6 @@
+/target/
+/dist/
+**/*.rs.bk
+neon_shape_3d_bevy_save_v1.json
+.DS_Store
+Thumbs.db
