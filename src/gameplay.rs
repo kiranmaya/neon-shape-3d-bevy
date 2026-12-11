@@ -10,6 +10,7 @@ use crate::board::{
     HintEntity, LevelEntity, PieceEntity, PreviewEntity, SceneHandles, VictoryStarEntity,
 };
 use crate::camera::MainGameCamera;
+use crate::cutscene::{CutsceneAfter, PlayCutsceneEvent};
 use crate::levels::{edge_key, match_allowed_shape, CellCoord};
 use crate::materials::{
     CrystalShellMaterial, CrystalUniforms, HoloBoardMaterial, HoloGhostMaterial,
@@ -21,6 +22,7 @@ use crate::state::{
     LoadLevelEvent, PlacedPieceData, ScreenState, SfxEvent, SfxKind, SpawnShatterEvent,
     SpawnSparksEvent, SpawnVictoryBurstEvent, NEON_PALETTE,
 };
+use crate::story::CutsceneId;
 
 pub struct NeonGameplayPlugin;
 
@@ -68,6 +70,7 @@ struct GameplayEvents<'w> {
     sparks: EventWriter<'w, SpawnSparksEvent>,
     shatter: EventWriter<'w, SpawnShatterEvent>,
     victory_burst: EventWriter<'w, SpawnVictoryBurstEvent>,
+    cutscene: EventWriter<'w, PlayCutsceneEvent>,
 }
 
 fn tick_clock_and_animations(
@@ -157,6 +160,12 @@ fn handle_keyboard_shortcuts(
     mut state: ResMut<GameState>,
     mut actions: EventWriter<GameActionEvent>,
 ) {
+    if matches!(
+        *screen.get(),
+        ScreenState::Cutscene | ScreenState::StoryArchive
+    ) {
+        return;
+    }
     if keys.just_pressed(KeyCode::KeyS) || keys.just_pressed(KeyCode::Digit1) {
         actions.send(GameActionEvent::ToggleSmash);
     }
@@ -292,7 +301,10 @@ fn handle_pointer_gameplay(
     mut ev: GameplayEvents,
 ) {
     let cur_screen = *screen.get();
-    if cur_screen == ScreenState::Levels {
+    if matches!(
+        cur_screen,
+        ScreenState::Levels | ScreenState::Cutscene | ScreenState::StoryArchive
+    ) {
         state.orbit_active = false;
         state.orbit_last_pos = None;
         state.active_touch_id = None;
@@ -615,6 +627,31 @@ fn handle_pointer_gameplay(
     }
 }
 
+fn start_level_or_cutscene(
+    lvl: u32,
+    state: &mut GameState,
+    next_screen: &mut ResMut<NextState<ScreenState>>,
+    load_writer: &mut EventWriter<LoadLevelEvent>,
+    cutscene_writer: &mut EventWriter<PlayCutsceneEvent>,
+) {
+    state.ai_enabled = false;
+    if let Some(cid) = CutsceneId::pre_level_cutscene(lvl) {
+        if !state.save.has_seen_cutscene(cid.key()) {
+            cutscene_writer.send(PlayCutsceneEvent {
+                id: cid,
+                after: CutsceneAfter::LoadLevel(lvl),
+                mark_seen: true,
+            });
+            return;
+        }
+    }
+    next_screen.set(ScreenState::Play);
+    load_writer.send(LoadLevelEvent {
+        level: lvl,
+        title_demo: false,
+    });
+}
+
 #[allow(clippy::too_many_arguments)]
 fn handle_game_actions(
     mut commands: Commands,
@@ -640,12 +677,13 @@ fn handle_game_actions(
                     cooldown_ms: 35.0,
                 });
                 let lvl = state.level_cfg.level;
-                state.ai_enabled = false;
-                next_screen.set(ScreenState::Play);
-                load_writer.send(LoadLevelEvent {
-                    level: lvl,
-                    title_demo: false,
-                });
+                start_level_or_cutscene(
+                    lvl,
+                    &mut state,
+                    &mut next_screen,
+                    &mut load_writer,
+                    &mut ev.cutscene,
+                );
             }
             GameActionEvent::OpenLevels => {
                 ev.sfx.send(SfxEvent::simple(SfxKind::Tick));
@@ -663,12 +701,13 @@ fn handle_game_actions(
                     volume: 0.65,
                     cooldown_ms: 35.0,
                 });
-                state.ai_enabled = false;
-                next_screen.set(ScreenState::Play);
-                load_writer.send(LoadLevelEvent {
-                    level: lvl,
-                    title_demo: false,
-                });
+                start_level_or_cutscene(
+                    lvl,
+                    &mut state,
+                    &mut next_screen,
+                    &mut load_writer,
+                    &mut ev.cutscene,
+                );
             }
             GameActionEvent::ToggleSmash => {
                 if *screen.get() != ScreenState::Play {
@@ -837,12 +876,13 @@ fn handle_game_actions(
                     cooldown_ms: 35.0,
                 });
                 let next = (state.level_cfg.level + 1).min(100);
-                state.ai_enabled = false;
-                next_screen.set(ScreenState::Play);
-                load_writer.send(LoadLevelEvent {
-                    level: next,
-                    title_demo: false,
-                });
+                start_level_or_cutscene(
+                    next,
+                    &mut state,
+                    &mut next_screen,
+                    &mut load_writer,
+                    &mut ev.cutscene,
+                );
             }
             GameActionEvent::CycleQuality => {
                 state.quality = state.quality.next();
@@ -862,6 +902,11 @@ fn handle_game_actions(
                 state.show_perf_hud = !state.show_perf_hud;
                 state.ui_dirty = true;
             }
+            GameActionEvent::OpenStoryArchive
+            | GameActionEvent::WatchCutscene(_)
+            | GameActionEvent::CutsceneNext
+            | GameActionEvent::CutscenePrev
+            | GameActionEvent::CutsceneSkip => {}
         }
     }
 }
@@ -1260,7 +1305,17 @@ fn complete_piece_placement(
         ev.victory_burst.send(SpawnVictoryBurstEvent {
             center: Vec3::new(0.0, 0.4, 0.0),
         });
-        next_screen.set(ScreenState::Victory);
+        if state.level_cfg.level == 100
+            && !state.save.has_seen_cutscene(CutsceneId::PrismRestored.key())
+        {
+            ev.cutscene.send(PlayCutsceneEvent {
+                id: CutsceneId::PrismRestored,
+                after: CutsceneAfter::Victory,
+                mark_seen: true,
+            });
+        } else {
+            next_screen.set(ScreenState::Victory);
+        }
     }
 
     state.ui_dirty = true;

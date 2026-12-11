@@ -27,7 +27,7 @@ impl Plugin for NeonUiPlugin {
 }
 
 #[derive(Component)]
-struct ScreenUiRoot;
+pub struct ScreenUiRoot;
 
 #[derive(Component)]
 struct TimerTextMarker;
@@ -214,6 +214,10 @@ fn rebuild_screen_ui(
         ScreenState::Play => spawn_play_hud(&mut commands, &state),
         ScreenState::Levels => spawn_levels_modal(&mut commands, &state),
         ScreenState::Victory => spawn_victory_modal(&mut commands, &state),
+        ScreenState::Cutscene => {}
+        ScreenState::StoryArchive => {
+            crate::cutscene::spawn_story_archive_ui(&mut commands, &state, &assets);
+        }
     }
 }
 
@@ -279,7 +283,7 @@ fn spawn_title_ui(commands: &mut Commands, state: &GameState, assets: &GameAsset
             // Frosted Glass Action Card
             root.spawn((
                 Node {
-                    width: Val::Px(288.0),
+                    width: Val::Px(320.0),
                     max_width: Val::Percent(92.0),
                     padding: UiRect::axes(Val::Px(20.0), Val::Px(18.0)),
                     border: UiRect::all(Val::Px(1.0)),
@@ -298,8 +302,10 @@ fn spawn_title_ui(commands: &mut Commands, state: &GameState, assets: &GameAsset
                 card.spawn(Node {
                     width: Val::Percent(100.0),
                     flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::Wrap,
                     justify_content: JustifyContent::Center,
-                    column_gap: Val::Px(10.0),
+                    column_gap: Val::Px(8.0),
+                    row_gap: Val::Px(8.0),
                     align_items: AlignItems::Center,
                     ..default()
                 })
@@ -309,6 +315,13 @@ fn spawn_title_ui(commands: &mut Commands, state: &GameState, assets: &GameAsset
                         "100 LEVELS",
                         GameActionEvent::OpenLevels,
                         hex_to_color(0x52e5ff),
+                        false,
+                    );
+                    spawn_glass_pill(
+                        row,
+                        "STORY",
+                        GameActionEvent::OpenStoryArchive,
+                        hex_to_color(0xff4fd8),
                         false,
                     );
                     row.spawn((
@@ -732,6 +745,13 @@ fn spawn_levels_modal(commands: &mut Commands, state: &GameState) {
                                     false,
                                 );
                             }
+                            spawn_glass_pill(
+                                row,
+                                "STORY",
+                                GameActionEvent::OpenStoryArchive,
+                                hex_to_color(0xff4fd8),
+                                false,
+                            );
                             spawn_glass_pill(
                                 row,
                                 "CLOSE",

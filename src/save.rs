@@ -12,6 +12,8 @@ pub struct ProgressSave {
     pub stars_by_level: HashMap<u32, u32>,
     pub muted: bool,
     pub quality_tier: u8,
+    #[serde(default)]
+    pub seen_cutscenes: Vec<String>,
 }
 
 impl Default for ProgressSave {
@@ -23,7 +25,22 @@ impl Default for ProgressSave {
             stars_by_level: HashMap::new(),
             muted: false,
             quality_tier: if cfg!(target_os = "android") { 1 } else { 0 },
+            seen_cutscenes: Vec::new(),
         }
+    }
+}
+
+impl ProgressSave {
+    pub fn has_seen_cutscene(&self, key: &str) -> bool {
+        self.seen_cutscenes.iter().any(|s| s == key)
+    }
+
+    pub fn mark_cutscene_seen(&mut self, key: &str) -> bool {
+        if self.has_seen_cutscene(key) {
+            return false;
+        }
+        self.seen_cutscenes.push(key.to_string());
+        true
     }
 }
 

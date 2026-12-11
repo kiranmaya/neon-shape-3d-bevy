@@ -1,11 +1,13 @@
 pub mod audio;
 pub mod board;
 pub mod camera;
+pub mod cutscene;
 pub mod gameplay;
 pub mod levels;
 pub mod materials;
 pub mod save;
 pub mod state;
+pub mod story;
 pub mod ui;
 pub mod ui_glass;
 pub mod vfx;
@@ -17,6 +19,7 @@ use bevy::window::{PresentMode, WindowMode};
 use crate::audio::NeonAudioPlugin;
 use crate::board::NeonBoardPlugin;
 use crate::camera::NeonCameraPlugin;
+use crate::cutscene::NeonCutscenePlugin;
 use crate::gameplay::NeonGameplayPlugin;
 use crate::materials::NeonMaterialsPlugin;
 use crate::save::load_progress;
@@ -24,6 +27,7 @@ use crate::state::{
     CalloutEvent, GameActionEvent, GameAssets, GameState, LoadLevelEvent, ScreenState, SfxEvent,
     SpawnShatterEvent, SpawnSparksEvent, SpawnVictoryBurstEvent,
 };
+use crate::story::CUTSCENE_IMAGE_PATHS;
 use crate::ui::NeonUiPlugin;
 use crate::vfx::NeonVfxPlugin;
 
@@ -80,6 +84,7 @@ pub fn run_app() {
         NeonBoardPlugin,
         NeonVfxPlugin,
         NeonAudioPlugin,
+        NeonCutscenePlugin,
         NeonGameplayPlugin,
         NeonUiPlugin,
     ));
@@ -103,5 +108,9 @@ fn load_game_assets(mut commands: Commands, asset_server: Res<AssetServer>) {
         sfx_laser: asset_server.load("audio/laser.mp3"),
         sfx_victory: asset_server.load("audio/victory.mp3"),
         ui_title_logo: asset_server.load("ui/title_logo.webp"),
+        cutscene_images: CUTSCENE_IMAGE_PATHS
+            .iter()
+            .map(|p| asset_server.load(*p))
+            .collect(),
     });
 }

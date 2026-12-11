@@ -12,6 +12,8 @@ pub enum ScreenState {
     Play,
     Levels,
     Victory,
+    Cutscene,
+    StoryArchive,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -164,6 +166,7 @@ pub struct GameAssets {
     pub sfx_laser: Handle<AudioSource>,
     pub sfx_victory: Handle<AudioSource>,
     pub ui_title_logo: Handle<Image>,
+    pub cutscene_images: Vec<Handle<Image>>,
 }
 
 #[derive(Clone)]
@@ -393,4 +396,9 @@ pub enum GameActionEvent {
     NextLevel,
     CycleQuality,
     TogglePerfHud,
+    OpenStoryArchive,
+    WatchCutscene(crate::story::CutsceneId),
+    CutsceneNext,
+    CutscenePrev,
+    CutsceneSkip,
 }
